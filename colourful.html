@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Review room designs with colour schemes, then approve them or ask for changes.">
+<title>Hue and Home: Client Approval System</title>
+<style>
+  :root {
+    --indigo: #3b2f7a;
+    --teal: #1fa59a;
+    --gold: #f5b83d;
+    --pink: #e9577f;
+    --lilac: #f4f0ff;
+    --text: #25213a;
+    --white: #ffffff;
+    --ok: #1f8f55;
+    --warn: #d6336c;
+    --wait: #c98a00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Verdana, sans-serif; background: var(--lilac); color: var(--text); line-height: 1.6; }
+  h1, h2, h3 { font-family: Georgia, serif; margin: 0 0 8px; }
+
+  /* Header with a four-colour strip */
+  header { position: sticky; top: 0; z-index: 10; background: var(--indigo); color: var(--white); }
+  .header-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 24px; }
+  .logo { font-family: Georgia, serif; font-size: 1.4rem; font-weight: bold; }
+  nav { display: flex; gap: 18px; }
+  nav a { color: var(--white); text-decoration: none; padding: 4px 0; border-bottom: 3px solid transparent; transition: border-color 0.3s; }
+  nav a:hover, nav a:focus { border-bottom-color: var(--gold); }
+  .strip { display: flex; height: 6px; }
+  .strip div { flex: 1; }
+
+  /* Hero */
+  .hero { background: var(--indigo); color: var(--white); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 30px; padding: 40px 24px 50px; }
+  .hero-text { max-width: 440px; }
+  .hero h1 { font-size: 2.6rem; line-height: 1.15; }
+  .hero h1 span { color: var(--gold); display: inline-block; animation: bounce 1.6s infinite; }
+  @keyframes bounce { 0% { transform: translateY(0); } 50% { transform: translateY(-8px); } 100% { transform: translateY(0); } }
+  .hero p { margin: 10px 0 18px; }
+  .hero-btn { display: inline-block; background: var(--gold); color: var(--text); font-weight: bold; text-decoration: none; padding: 12px 22px; border-radius: 30px; transition: transform 0.3s, background 0.3s; }
+  .hero-btn:hover, .hero-btn:focus { transform: scale(1.08); background: var(--pink); color: var(--white); }
+
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px; }
+  section { background: var(--white); border-radius: 14px; padding: 22px; margin-bottom: 24px; border-top: 6px solid var(--teal); }
+  section:nth-of-type(2) { border-top-color: var(--pink); }
+  section:nth-of-type(3) { border-top-color: var(--gold); }
+  section:nth-of-type(4) { border-top-color: var(--indigo); }
+  h2 { color: var(--indigo); }
+
+  /* Room buttons: each room has its own colour */
+  #roomButtons { display: flex; gap: 12px; flex-wrap: wrap; }
+  .room-btn { flex: 1; min-width: 120px; padding: 14px; font-size: 1rem; font-weight: bold; border: 3px solid var(--indigo); background: var(--white); color: var(--text); border-radius: 12px; cursor: pointer; transition: transform 0.3s; }
+  .room-btn:hover { transform: translateY(-4px); }
+  .room-btn.active { color: var(--white); }
+
+  /* Option cards */
+  #optionGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+  .card { border: 1px solid #ddd5f5; border-radius: 14px; overflow: hidden; transition: box-shadow 0.3s; }
+  .card:hover { box-shadow: 0 6px 16px #3b2f7a33; }
+  .card-top { height: 14px; }
+  .card-body { padding: 14px; }
+  .card-body p { margin: 4px 0; }
+  .scheme { display: flex; gap: 8px; margin: 8px 0; }
+  .dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px #bbb; }
+
+  .badge { display: inline-block; padding: 2px 12px; border-radius: 14px; color: var(--white); font-size: 0.85rem; }
+  .s-pending { background: var(--wait); }
+  .s-approved { background: var(--ok); }
+  .s-changes { background: var(--warn); }
+  .pop { animation: pop 0.4s; }
+  @keyframes pop { from { transform: scale(0.7); } to { transform: scale(1); } }
+
+  .actions { display: flex; gap: 8px; margin: 10px 0; }
+  .actions button { flex: 1; padding: 9px; border: none; border-radius: 8px; color: var(--white); font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: transform 0.3s; }
+  .actions button:hover { transform: scale(1.05); }
+  .approve { background: var(--ok); }
+  .reject { background: var(--warn); }
+  .comment-list { padding-left: 18px; font-size: 0.9rem; margin: 6px 0 0; }
+
+  /* Form */
+  form { display: flex; flex-direction: column; gap: 10px; max-width: 520px; }
+  label { font-weight: bold; }
+  input, select, textarea { padding: 9px; font-size: 1rem; border: 2px solid #c9c0ee; border-radius: 8px; font-family: inherit; }
+  input:focus, select:focus, textarea:focus, button:focus { outline: 3px solid var(--gold); }
+  .submit-btn, .reset-btn { padding: 11px; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; color: var(--white); transition: background 0.3s; }
+  .submit-btn { background: var(--teal); }
+  .submit-btn:hover { background: var(--indigo); }
+  .reset-btn { background: var(--pink); margin-top: 14px; }
+  #formMsg { color: var(--warn); min-height: 1.2em; margin: 0; }
+
+  /* Progress bar */
+  .bar-outer { background: #e4def8; border-radius: 20px; height: 18px; overflow: hidden; margin: 8px 0 16px; }
+  #bar { height: 100%; width: 0%; background: var(--teal); transition: width 0.6s; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  caption { text-align: left; font-weight: bold; padding-bottom: 8px; }
+  th, td { border: 1px solid #ddd5f5; padding: 9px; text-align: left; }
+  th { background: var(--indigo); color: var(--white); }
+  tr:nth-child(even) td { background: #faf8ff; }
+
+  /* Final Room View */
+  section:nth-of-type(5) { border-top-color: var(--pink); }
+  .lock-box { background: #f1edfc; border: 2px dashed var(--indigo); border-radius: 12px; padding: 18px; text-align: center; }
+  .studio-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: center; margin-top: 14px; }
+  .studio-layout svg { max-width: 100%; background: #f4f0ff; border-radius: 14px; }
+  .controls { flex: 1; min-width: 240px; }
+  .controls h3 { font-size: 1.05rem; margin: 10px 0 6px; color: var(--indigo); }
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch-btn { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px #999; cursor: pointer; transition: transform 0.3s; }
+  .swatch-btn:hover, .swatch-btn:focus { transform: scale(1.25); }
+  .acc-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .acc-btn { padding: 7px 14px; border: 2px solid var(--indigo); border-radius: 20px; background: var(--white); color: var(--text); font-weight: bold; cursor: pointer; transition: background 0.3s; }
+  .acc-btn:hover { background: var(--lilac); }
+  .acc-btn.on { background: var(--teal); border-color: var(--teal); color: var(--white); }
+  .back-btn { margin-top: 14px; padding: 9px 16px; border: none; border-radius: 8px; background: var(--indigo); color: var(--white); font-weight: bold; cursor: pointer; }
+
+  footer { text-align: center; padding: 18px; color: var(--indigo); font-weight: bold; }
+
+  @media (max-width: 600px) {
+    .hero h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div class="logo">Hue and Home</div>
+    <nav>
+      <a href="#rooms">Rooms</a>
+      <a href="#comments">Comments</a>
+      <a href="#summary">Summary</a>
+      <a href="#studio">Final View</a>
+    </nav>
+  </div>
+  <div class="strip">
+    <div style="background:#1fa59a"></div>
+    <div style="background:#f5b83d"></div>
+    <div style="background:#e9577f"></div>
+    <div style="background:#8a6ff0"></div>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="hero-text">
+    <h1>Colour your rooms, <span>approve</span> them with joy.</h1>
+    <p>Look through each room, check the colour schemes, leave comments, and tell the designer what you love.</p>
+    <a class="hero-btn" href="#rooms">Start reviewing</a>
+  </div>
+  <svg width="260" height="200" viewBox="0 0 260 200" role="img" aria-label="Illustration of a colourful living room">
+    <rect x="0" y="0" width="260" height="140" fill="#8a6ff0"></rect>
+    <rect x="0" y="140" width="260" height="60" fill="#f5b83d"></rect>
+    <rect x="30" y="25" width="60" height="55" fill="#bfeee9" stroke="#ffffff" stroke-width="5"></rect>
+    <line x1="60" y1="25" x2="60" y2="80" stroke="#ffffff" stroke-width="3"></line>
+    <rect x="95" y="95" width="120" height="50" rx="12" fill="#e9577f"></rect>
+    <rect x="85" y="110" width="20" height="35" rx="8" fill="#c23e66"></rect>
+    <rect x="205" y="110" width="20" height="35" rx="8" fill="#c23e66"></rect>
+    <rect x="228" y="60" width="5" height="85" fill="#25213a"></rect>
+    <circle cx="230" cy="55" r="16" fill="#fff3c4"></circle>
+    <rect x="30" y="140" width="22" height="26" fill="#a0522d"></rect>
+    <circle cx="41" cy="128" r="16" fill="#1fa59a"></circle>
+  </svg>
+</div>
+
+<main>
+  <section id="rooms">
+    <h2>Project Rooms</h2>
+    <p>Pick a room, then approve a design option or ask for changes.</p>
+    <div id="roomButtons"></div>
+  </section>
+
+  <section>
+    <h2 id="roomTitle">Design Options</h2>
+    <div id="optionGrid"></div>
+  </section>
+
+  <section id="comments">
+    <h2>Add a Comment</h2>
+    <form onsubmit="return addComment()">
+      <label for="optionSelect">Design option</label>
+      <select id="optionSelect"></select>
+
+      <label for="name">Your name</label>
+      <input type="text" id="name" placeholder="e.g. Riya Sharma" required>
+
+      <label for="comment">Comment</label>
+      <textarea id="comment" rows="3" placeholder="e.g. Please try a brighter wall colour" required minlength="5"></textarea>
+
+      <p id="formMsg"></p>
+      <button type="submit" class="submit-btn">Add comment</button>
+    </form>
+  </section>
+
+  <section id="summary">
+    <h2>Approval Summary</h2>
+    <p id="countText"></p>
+    <div class="bar-outer"><div id="bar"></div></div>
+    <div class="table-wrap">
+      <table>
+        <caption>Revision status of all design options</caption>
+        <thead>
+          <tr>
+            <th scope="col">Room</th>
+            <th scope="col">Design option</th>
+            <th scope="col">Material</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+    </div>
+    <button type="button" class="reset-btn" onclick="resetAll()">Reset all statuses</button>
+  </section>
+
+  <section id="studio">
+    <h2>Final Room View</h2>
+    <div id="studioLock" class="lock-box">
+      <p><strong>Locked.</strong> Approve all design options to unlock your room view.</p>
+    </div>
+    <div id="studioContent" style="display:none">
+      <p>Everything is approved. Pick a room and change its colours to see your final look.</p>
+      <div id="studioButtons"></div>
+      <div class="studio-layout">
+        <svg width="320" height="230" viewBox="0 0 320 230" role="img" aria-label="Room corner view">
+          <polygon id="floor" points="30,150 160,90 290,150 160,210" fill="#3b2f7a"></polygon>
+          <polygon id="wallL" points="30,150 160,90 160,10 30,70" fill="#f5b83d"></polygon>
+          <polygon id="wallR" points="160,90 290,150 290,70 160,10" fill="#f5b83d"></polygon>
+          <polygon points="160,90 290,150 290,70 160,10" fill="#000000" fill-opacity="0.15"></polygon>
+          <polygon points="195,46 255,74 255,119 195,91" fill="#bfeee9" stroke="#ffffff" stroke-width="4"></polygon>
+          <g id="accCarpet" style="display:none">
+            <polygon points="160,108 245,150 160,192 75,150" fill="#fff3c4"></polygon>
+            <polygon points="160,122 222,150 160,178 98,150" fill="none" stroke="#e9577f" stroke-width="3"></polygon>
+          </g>
+          <g id="accCupboard" style="display:none">
+            <polygon points="58,149 108,126 108,71 58,94" fill="#b5653a"></polygon>
+            <polygon points="45,143 58,149 58,94 45,88" fill="#7d3f1f"></polygon>
+            <polygon points="45,88 95,65 108,71 58,94" fill="#c9814f"></polygon>
+            <line x1="83" y1="137" x2="83" y2="82" stroke="#5a2c12" stroke-width="2"></line>
+            <circle cx="75" cy="114" r="2.5" fill="#f5b83d"></circle>
+            <circle cx="91" cy="107" r="2.5" fill="#f5b83d"></circle>
+          </g>
+          <g id="accPlant" style="display:none">
+            <circle cx="82" cy="137" r="9" fill="#2e9e5b"></circle>
+            <circle cx="73" cy="143" r="7" fill="#37b36a"></circle>
+            <circle cx="91" cy="143" r="7" fill="#37b36a"></circle>
+            <polygon points="73,150 91,150 88,166 76,166" fill="#c2693c"></polygon>
+          </g>
+          <polygon id="itemTop" points="120,125 180,95 225,117 165,147" fill="#e9577f"></polygon>
+          <polygon id="itemL" points="120,125 165,147 165,172 120,150" fill="#e9577f"></polygon>
+          <polygon points="120,125 165,147 165,172 120,150" fill="#000000" fill-opacity="0.2"></polygon>
+          <polygon id="itemR" points="165,147 225,117 225,142 165,172" fill="#e9577f"></polygon>
+          <polygon points="165,147 225,117 225,142 165,172" fill="#000000" fill-opacity="0.35"></polygon>
+          <g id="accCoffee" style="display:none">
+            <polygon points="150,182 165,175 180,182 165,189" fill="#9a6238"></polygon>
+            <polygon points="150,182 165,189 165,203 150,196" fill="#7a4a2a"></polygon>
+            <polygon points="165,189 180,182 180,196 165,203" fill="#5c3720"></polygon>
+          </g>
+          <g id="accSide" style="display:none">
+            <polygon points="243,130 255,124 267,130 255,136" fill="#d9a066"></polygon>
+            <polygon points="243,130 255,136 255,158 243,152" fill="#b9783f"></polygon>
+            <polygon points="255,136 267,130 267,152 255,158" fill="#8f5a2e"></polygon>
+          </g>
+        </svg>
+        <div class="controls">
+          <h3>Wall colour</h3>
+          <div class="swatch-row" id="wallColors"></div>
+          <h3>Floor colour</h3>
+          <div class="swatch-row" id="floorColors"></div>
+          <h3>Furniture colour</h3>
+          <div class="swatch-row" id="itemColors"></div>
+          <h3>Add accessories</h3>
+          <div class="acc-row" id="accButtons"></div>
+          <button type="button" class="back-btn" onclick="useApproved()">Reset this room</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Hue and Home: Client Approval System</p>
+</footer>
+
+<script>
+  // Data: an array of room objects, each holding an array of option objects
+  var rooms = [
+    {
+      name: "Living Room",
+      color: "#8a6ff0",
+      options: [
+        { title: "Option A: Sunset Lounge", layout: "Sofa facing the window", material: "Oak wood floor", scheme: ["#f5b83d", "#e9577f", "#3b2f7a"], status: "Pending", comments: [] },
+        { title: "Option B: Ocean Calm", layout: "L-shaped sofa, TV wall", material: "Grey tile floor", scheme: ["#1fa59a", "#bfeee9", "#25213a"], status: "Pending", comments: [] }
+      ]
+    },
+    {
+      name: "Kitchen",
+      color: "#1fa59a",
+      options: [
+        { title: "Option A: Fresh Mint", layout: "U-shaped counters", material: "Marble countertop", scheme: ["#bfeee9", "#ffffff", "#1fa59a"], status: "Pending", comments: [] },
+        { title: "Option B: Warm Spice", layout: "Island in the center", material: "Granite countertop", scheme: ["#f5b83d", "#a0522d", "#fff3c4"], status: "Pending", comments: [] }
+      ]
+    },
+    {
+      name: "Bedroom",
+      color: "#e9577f",
+      options: [
+        { title: "Option A: Berry Dream", layout: "Bed on the east wall", material: "Carpet flooring", scheme: ["#e9577f", "#f8c7d6", "#3b2f7a"], status: "Pending", comments: [] },
+        { title: "Option B: Lavender Night", layout: "Bed with side wardrobe", material: "Laminate flooring", scheme: ["#8a6ff0", "#d9d0fa", "#25213a"], status: "Pending", comments: [] }
+      ]
+    }
+  ];
+
+  var current = 0; // index of the selected room (global variable)
+
+  // Stops typed text from being read as HTML tags
+  function clean(text) {
+    return text.split("<").join("&lt;").split(">").join("&gt;");
+  }
+
+  // Turns a status into a CSS class using conditionals
+  function statusClass(status) {
+    if (status === "Approved") {
+      return "s-approved";
+    } else if (status === "Needs Changes") {
+      return "s-changes";
+    } else {
+      return "s-pending";
+    }
+  }
+
+  function renderRooms() {
+    var html = "";
+    for (var i = 0; i < rooms.length; i++) {
+      var style = "";
+      var cls = "room-btn";
+      if (i === current) {
+        cls = cls + " active";
+        style = ' style="background:' + rooms[i].color + ";border-color:" + rooms[i].color + '"';
+      }
+      html = html + '<button type="button" class="' + cls + '"' + style + ' onclick="showRoom(' + i + ')">' + rooms[i].name + "</button>";
+    }
+    document.getElementById("roomButtons").innerHTML = html;
+  }
+
+  function renderOptions(changedIndex) {
+    var room = rooms[current];
+    var html = "";
+    var select = "";
+    for (var i = 0; i < room.options.length; i++) {
+      var o = room.options[i];
+      var pop = "";
+      if (i === changedIndex) {
+        pop = " pop";
+      }
+      var dots = "";
+      for (var d = 0; d < o.scheme.length; d++) {
+        dots = dots + '<span class="dot" style="background:' + o.scheme[d] + '"></span>';
+      }
+      var list = "";
+      for (var j = 0; j < o.comments.length; j++) {
+        list = list + "<li><strong>" + clean(o.comments[j].name) + ":</strong> " + clean(o.comments[j].text) + "</li>";
+      }
+      if (o.comments.length === 0) {
+        list = "<li>No comments yet.</li>";
+      }
+      html = html + '<article class="card">' +
+        '<div class="card-top" style="background:' + room.color + '"></div>' +
+        '<div class="card-body">' +
+        "<h3>" + o.title + "</h3>" +
+        '<div class="scheme">' + dots + "</div>" +
+        "<p><strong>Layout:</strong> " + o.layout + "</p>" +
+        "<p><strong>Material:</strong> " + o.material + "</p>" +
+        '<p><strong>Status:</strong> <span class="badge ' + statusClass(o.status) + pop + '">' + o.status + "</span></p>" +
+        '<div class="actions">' +
+        '<button type="button" class="approve" onclick="setStatus(' + i + ", 'Approved')\">Approve</button>" +
+        '<button type="button" class="reject" onclick="setStatus(' + i + ", 'Needs Changes')\">Reject</button>" +
+        "</div>" +
+        '<ul class="comment-list">' + list + "</ul>" +
+        "</div></article>";
+      select = select + '<option value="' + i + '">' + o.title + "</option>";
+    }
+    document.getElementById("roomTitle").textContent = room.name + " Design Options";
+    document.getElementById("optionGrid").innerHTML = html;
+
+    var chosen = document.getElementById("optionSelect").value;
+    document.getElementById("optionSelect").innerHTML = select;
+    if (chosen !== "") {
+      document.getElementById("optionSelect").value = chosen;
+    }
+  }
+
+  function renderSummary() {
+    var rows = "";
+    var total = 0;
+    var approved = 0;
+    for (var r = 0; r < rooms.length; r++) {
+      for (var i = 0; i < rooms[r].options.length; i++) {
+        var o = rooms[r].options[i];
+        total = total + 1;
+        if (o.status === "Approved") {
+          approved = approved + 1;
+        }
+        rows = rows + "<tr><td>" + rooms[r].name + "</td><td>" + o.title + "</td><td>" + o.material +
+          '</td><td><span class="badge ' + statusClass(o.status) + '">' + o.status + "</span></td></tr>";
+      }
+    }
+    var percent = Math.round((approved / total) * 100);
+    document.getElementById("summaryBody").innerHTML = rows;
+    document.getElementById("countText").textContent = "Approved: " + approved + " of " + total + " design options (" + percent + "%).";
+    document.getElementById("bar").style.width = percent + "%";
+
+    // The final room view unlocks only when everything is approved
+    if (approved === total) {
+      document.getElementById("studioLock").style.display = "none";
+      document.getElementById("studioContent").style.display = "block";
+    } else {
+      document.getElementById("studioLock").style.display = "block";
+      document.getElementById("studioContent").style.display = "none";
+    }
+  }
+
+  function showRoom(index) {
+    current = index;
+    renderRooms();
+    renderOptions(-1);
+  }
+
+  function setStatus(optionIndex, newStatus) {
+    rooms[current].options[optionIndex].status = newStatus;
+    renderOptions(optionIndex);
+    renderSummary();
+  }
+
+  function addComment() {
+    var name = document.getElementById("name").value.trim();
+    var text = document.getElementById("comment").value.trim();
+    var index = Number(document.getElementById("optionSelect").value);
+    var msg = document.getElementById("formMsg");
+
+    if (name === "" || text.length < 5) {
+      msg.textContent = "Enter your name and a comment of at least 5 characters.";
+      return false;
+    }
+
+    rooms[current].options[index].comments.push({ name: name, text: text });
+    msg.textContent = "";
+    document.getElementById("name").value = "";
+    document.getElementById("comment").value = "";
+    renderOptions(-1);
+    return false; // stops the page from reloading
+  }
+
+  function resetAll() {
+    for (var r = 0; r < rooms.length; r++) {
+      for (var i = 0; i < rooms[r].options.length; i++) {
+        rooms[r].options[i].status = "Pending";
+        rooms[r].options[i].comments = [];
+      }
+    }
+    renderOptions(-1);
+    renderSummary();
+  }
+
+  // ----- Final Room View -----
+  var palette = ["#f5b83d", "#e9577f", "#8a6ff0", "#1fa59a", "#ffffff", "#a0522d", "#bfeee9", "#3b2f7a"];
+  var studio = [];      // one object of colours for each room
+  var studioRoom = 0;   // room currently shown in the studio
+
+  // Accessories: an array of objects, each linked to a shape in the SVG
+  var accessories = [
+    { key: "carpet", label: "Carpet", id: "accCarpet" },
+    { key: "coffee", label: "Coffee table", id: "accCoffee" },
+    { key: "side", label: "Side table", id: "accSide" },
+    { key: "plant", label: "Flower pot", id: "accPlant" },
+    { key: "cupboard", label: "Cupboard", id: "accCupboard" }
+  ];
+
+  // Starting colours come from each room's first colour scheme
+  function approvedColours(index) {
+    var scheme = rooms[index].options[0].scheme;
+    return {
+      wall: scheme[0],
+      item: scheme[1],
+      floor: scheme[2],
+      acc: { carpet: false, coffee: false, side: false, plant: false, cupboard: false }
+    };
+  }
+
+  function renderAccButtons() {
+    var html = "";
+    for (var i = 0; i < accessories.length; i++) {
+      var cls = "acc-btn";
+      if (studio[studioRoom].acc[accessories[i].key] === true) {
+        cls = cls + " on";
+      }
+      html = html + '<button type="button" class="' + cls + '" onclick="toggleAcc(' + i + ')">' + accessories[i].label + "</button>";
+    }
+    document.getElementById("accButtons").innerHTML = html;
+  }
+
+  function toggleAcc(index) {
+    var key = accessories[index].key;
+    if (studio[studioRoom].acc[key] === true) {
+      studio[studioRoom].acc[key] = false;
+    } else {
+      studio[studioRoom].acc[key] = true;
+    }
+    paintStudio();
+  }
+
+  function swatches(part) {
+    var html = "";
+    for (var i = 0; i < palette.length; i++) {
+      html = html + '<button type="button" class="swatch-btn" style="background:' + palette[i] +
+        '" aria-label="' + palette[i] + '" onclick="setColor(\'' + part + "','" + palette[i] + "')\"></button>";
+    }
+    return html;
+  }
+
+  function paintStudio() {
+    var c = studio[studioRoom];
+    document.getElementById("wallL").style.fill = c.wall;
+    document.getElementById("wallR").style.fill = c.wall;
+    document.getElementById("floor").style.fill = c.floor;
+    document.getElementById("itemTop").style.fill = c.item;
+    document.getElementById("itemL").style.fill = c.item;
+    document.getElementById("itemR").style.fill = c.item;
+
+    // Show or hide each accessory shape for this room
+    for (var i = 0; i < accessories.length; i++) {
+      if (c.acc[accessories[i].key] === true) {
+        document.getElementById(accessories[i].id).style.display = "inline";
+      } else {
+        document.getElementById(accessories[i].id).style.display = "none";
+      }
+    }
+    renderAccButtons();
+  }
+
+  function renderStudioButtons() {
+    var html = "";
+    for (var i = 0; i < rooms.length; i++) {
+      var cls = "room-btn";
+      var style = "";
+      if (i === studioRoom) {
+        cls = cls + " active";
+        style = ' style="background:' + rooms[i].color + ";border-color:" + rooms[i].color + '"';
+      }
+      html = html + '<button type="button" class="' + cls + '"' + style + ' onclick="showStudioRoom(' + i + ')">' + rooms[i].name + "</button>";
+    }
+    document.getElementById("studioButtons").innerHTML = html;
+  }
+
+  function showStudioRoom(index) {
+    studioRoom = index;
+    renderStudioButtons();
+    paintStudio();
+  }
+
+  function setColor(part, color) {
+    studio[studioRoom][part] = color;
+    paintStudio();
+  }
+
+  function useApproved() {
+    studio[studioRoom] = approvedColours(studioRoom);
+    paintStudio();
+  }
+
+  function startStudio() {
+    for (var i = 0; i < rooms.length; i++) {
+      studio.push(approvedColours(i));
+    }
+    document.getElementById("wallColors").innerHTML = swatches("wall");
+    document.getElementById("floorColors").innerHTML = swatches("floor");
+    document.getElementById("itemColors").innerHTML = swatches("item");
+    renderStudioButtons();
+    paintStudio();
+  }
+
+  // Start the page
+  renderRooms();
+  renderOptions(-1);
+  renderSummary();
+  startStudio();
+</script>
+</body>
+</html>
